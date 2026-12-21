@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Field Kit — Panel</title>
+<style>
+:root{--bg:#eef2f1;--card:#fff;--ink:#14272b;--mute:#566b6f;--acc:#0b6e69;--line:#cbd8d6;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1d20;--card:#172a2e;--ink:#e6efed;--mute:#9db2b4;--acc:#4cc3b8;--line:#2d464b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:16px}
+h1{max-width:900px;margin:0 auto 12px}
+main{max-width:900px;margin:auto;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.card img{max-width:140px;max-height:140px;border-radius:8px;object-fit:cover}
+.meta{color:var(--mute);font-size:.9rem}
+button{font:inherit;padding:8px 14px;border:1px solid var(--acc);border-radius:8px;background:var(--acc);color:var(--card);cursor:pointer}
+#status{color:var(--mute);max-width:900px;margin:0 auto 12px}
+</style></head><body>
+<h1>Field Kit — Panel</h1>
+<p id="status">Loading…</p>
+<main id="list"></main>
+<p style="max-width:900px;margin:16px auto"><button id="refresh">Refresh</button></p>
+<script>
+const SUPABASE_URL='https://tzfkbvbouzwlvquqgvlf.supabase.co';
+const SUPABASE_KEY='sb_publishable_IgOkeltJ3RZAsu3dP1WFAw_aLAkraTE';
+async function load(){
+  document.getElementById('status').textContent='Loading…';
+  try{
+    const res=await fetch(SUPABASE_URL+'/rest/v1/submissions?select=*&order=created_at.desc&limit=50',{
+      headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY}});
+    if(!res.ok)throw new Error(res.status);
+    const rows=await res.json();
+    document.getElementById('status').textContent=rows.length?`${rows.length} submission(s)`:'No submissions yet. Use the app to send an image or location.';
+    document.getElementById('list').replaceChildren(...rows.map(r=>{
+      const c=document.createElement('div');c.className='card';
+      const when=new Date(r.created_at).toLocaleString();
+      if(r.kind==='image'&&r.image_data){const img=document.createElement('img');img.src=r.image_data;c.append(img);}
+      const m=document.createElement('div');m.className='meta';
+      m.textContent=r.kind==='location'
+        ?`Location — lat ${r.latitude?.toFixed(6)}, lng ${r.longitude?.toFixed(6)} (±${Math.round(r.accuracy||0)} m) — ${when}`
+        :`Image — ${when}`;
+      c.append(m);return c;
+    }));
+  }catch(e){document.getElementById('status').textContent='Could not load. Check your connection and try Refresh.';}
+}
+document.getElementById('refresh').onclick=load;load();
+</script></body></html>
