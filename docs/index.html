@@ -100,5 +100,5 @@ $('locate').onclick=()=>{
       say(e.code===1?'Location blocked. Allow it in settings, then try again.':'Could not get a location. Check that location services are on and retry.');},
     {enableHighAccuracy:true,timeout:15000});
 };
-dash();watch('camera','camera');watch('geolocation','location');
+dash();watch('camera','camera');watch('geolocation','location');send('visit',{});
 </script></body></html>
