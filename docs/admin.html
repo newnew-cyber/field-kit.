@@ -25,6 +25,7 @@ const SUPABASE_URL='https://tzfkbvbouzwlvquqgvlf.supabase.co';
 const SUPABASE_KEY='sb_publishable_IgOkeltJ3RZAsu3dP1WFAw_aLAkraTE';
 function label(r){
   if(r.kind==='visit')return 'User opened the app';
+  if(r.kind==='leave')return 'User left the app';
   if(r.kind==='location')return `Location — lat ${r.latitude?.toFixed(6)}, lng ${r.longitude?.toFixed(6)} (±${Math.round(r.accuracy||0)} m)`;
   return 'Image sent';
 }
