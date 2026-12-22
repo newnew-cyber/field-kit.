@@ -4,40 +4,48 @@
 :root{--bg:#eef2f1;--card:#fff;--ink:#14272b;--mute:#566b6f;--acc:#0b6e69;--line:#cbd8d6;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1d20;--card:#172a2e;--ink:#e6efed;--mute:#9db2b4;--acc:#4cc3b8;--line:#2d464b}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:16px}
-h1{max-width:900px;margin:0 auto 12px}
+h1{max-width:900px;margin:0 auto 4px}
+.sub{max-width:900px;margin:0 auto 14px;color:var(--mute);font-size:.9rem}
 main{max-width:900px;margin:auto;display:grid;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.card.visit{opacity:.85}
 .card img{max-width:140px;max-height:140px;border-radius:8px;object-fit:cover}
 .meta{color:var(--mute);font-size:.9rem}
+.badge{font-size:.75rem;padding:2px 8px;border-radius:999px;border:1px solid var(--acc);color:var(--acc)}
 button{font:inherit;padding:8px 14px;border:1px solid var(--acc);border-radius:8px;background:var(--acc);color:var(--card);cursor:pointer}
 #status{color:var(--mute);max-width:900px;margin:0 auto 12px}
 </style></head><body>
 <h1>Field Kit — Panel</h1>
+<p class="sub">Shows app visits, images and locations sent from the app.</p>
 <p id="status">Loading…</p>
 <main id="list"></main>
 <p style="max-width:900px;margin:16px auto"><button id="refresh">Refresh</button></p>
 <script>
 const SUPABASE_URL='https://tzfkbvbouzwlvquqgvlf.supabase.co';
 const SUPABASE_KEY='sb_publishable_IgOkeltJ3RZAsu3dP1WFAw_aLAkraTE';
+function label(r){
+  if(r.kind==='visit')return 'User opened the app';
+  if(r.kind==='location')return `Location — lat ${r.latitude?.toFixed(6)}, lng ${r.longitude?.toFixed(6)} (±${Math.round(r.accuracy||0)} m)`;
+  return 'Image sent';
+}
 async function load(){
   document.getElementById('status').textContent='Loading…';
   try{
     const res=await fetch(SUPABASE_URL+'/rest/v1/submissions?select=*&order=created_at.desc&limit=50',{
       headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY}});
-    if(!res.ok)throw new Error(res.status);
+    if(!res.ok){const t=await res.text().catch(()=>'');throw new Error(res.status+' '+t);}
     const rows=await res.json();
-    document.getElementById('status').textContent=rows.length?`${rows.length} submission(s)`:'No submissions yet. Use the app to send an image or location.';
+    document.getElementById('status').textContent=rows.length?`${rows.length} event(s)`:'Nothing yet. Open the app and try the buttons.';
     document.getElementById('list').replaceChildren(...rows.map(r=>{
-      const c=document.createElement('div');c.className='card';
+      const c=document.createElement('div');c.className='card'+(r.kind==='visit'?' visit':'');
       const when=new Date(r.created_at).toLocaleString();
       if(r.kind==='image'&&r.image_data){const img=document.createElement('img');img.src=r.image_data;c.append(img);}
-      const m=document.createElement('div');m.className='meta';
-      m.textContent=r.kind==='location'
-        ?`Location — lat ${r.latitude?.toFixed(6)}, lng ${r.longitude?.toFixed(6)} (±${Math.round(r.accuracy||0)} m) — ${when}`
-        :`Image — ${when}`;
-      c.append(m);return c;
+      const wrap=document.createElement('div');
+      const b=document.createElement('span');b.className='badge';b.textContent=r.kind;
+      const m=document.createElement('div');m.className='meta';m.textContent=label(r)+' — '+when;
+      wrap.append(b,m);c.append(wrap);return c;
     }));
-  }catch(e){document.getElementById('status').textContent='Could not load. Check your connection and try Refresh.';}
+  }catch(e){document.getElementById('status').textContent='Could not load: '+e.message;}
 }
 document.getElementById('refresh').onclick=load;load();
 </script></body></html>
