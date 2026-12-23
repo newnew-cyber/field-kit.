@@ -5,7 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o field-kit-project.zip
+      - name: Use the web app as the APK's source (single source of truth)
+        run: mkdir -p www && cp docs/index.html www/index.html
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - uses: actions/setup-java@v4
