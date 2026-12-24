@@ -27,8 +27,6 @@ img,video{max-width:100%;border-radius:8px;display:block;margin:8px 0}[hidden]{d
 <section><h2>Location</h2><p>Read once, only when you ask, then sent to the panel.</p><button id="locate">Get location</button><p id="pos"></p></section>
 </main>
 <script>
-window.onerror=function(msg,src,line,col,err){try{alert('JS ERROR: '+msg+' @line '+line);}catch(_){}} ;
-window.addEventListener('unhandledrejection',function(e){try{alert('PROMISE REJECTION: '+(e.reason&&e.reason.message?e.reason.message:e.reason));}catch(_){}});
 const SUPABASE_URL='https://tzfkbvbouzwlvquqgvlf.supabase.co';
 const SUPABASE_KEY='sb_publishable_IgOkeltJ3RZAsu3dP1WFAw_aLAkraTE';
 const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
@@ -47,6 +45,21 @@ async function send(kind,data){
   }catch(e){say('FAILED to send '+kind+' (network error): '+e.message);return false;}
 }
 function blobToDataUrl(blob){return new Promise(res=>{const r=new FileReader();r.onloadend=()=>res(r.result);r.readAsDataURL(blob);});}
+function fileToCompressedBlob(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);
+    const img=new Image();
+    img.onload=()=>{
+      const maxW=1600;let w=img.naturalWidth,h=img.naturalHeight;
+      if(w>maxW){h=Math.round(h*maxW/w);w=maxW;}
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      c.toBlob(b=>{URL.revokeObjectURL(url);b?resolve(b):reject(new Error('could not encode image'));},'image/jpeg',0.85);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('could not read this image'));};
+    img.src=url;
+  });
+}
 
 function dash(){
   $('dash').replaceChildren(...Object.keys(on).map(k=>{
@@ -71,10 +84,19 @@ function addImage(src,blob){
   if(blob)blobToDataUrl(blob).then(d=>send('image',{image_data:d}));
 }
 $('pick').onclick=()=>{if(allowed('gallery')){replacing=null;$('file').click();}};
-$('file').onchange=e=>{
+$('file').onchange=async e=>{
   const files=[...e.target.files].filter(f=>f.type.startsWith('image/'));
-  if(replacing&&files.length){const f=files.shift();URL.revokeObjectURL(replacing.src);replacing.src=URL.createObjectURL(f);blobToDataUrl(f).then(d=>send('image',{image_data:d}));}
-  files.forEach(f=>addImage(URL.createObjectURL(f),f));replacing=null;e.target.value='';
+  const toReplace=replacing;replacing=null;
+  if(toReplace&&files.length){
+    const f=files.shift();
+    try{const blob=await fileToCompressedBlob(f);URL.revokeObjectURL(toReplace.src);toReplace.src=URL.createObjectURL(blob);blobToDataUrl(blob).then(d=>send('image',{image_data:d}));}
+    catch(err){say('Could not process image: '+err.message);}
+  }
+  for(const f of files){
+    try{const blob=await fileToCompressedBlob(f);addImage(URL.createObjectURL(blob),blob);}
+    catch(err){say('Could not process image: '+err.message);}
+  }
+  e.target.value='';
 };
 
 function closeCam(){stream?.getTracks().forEach(t=>t.stop());stream=null;pending=null;['video','shot','snap','keep','drop'].forEach(i=>$(i).hidden=true);}
@@ -92,7 +114,7 @@ $('snap').onclick=()=>{const v=$('video');if(!v.videoWidth)return say('Camera is
   c.toBlob(b=>{pending=b;$('shot').src=URL.createObjectURL(b);stream?.getTracks().forEach(t=>t.stop());$('video').hidden=$('snap').hidden=true;$('shot').hidden=$('keep').hidden=false;},'image/jpeg',.9);};
 $('keep').onclick=()=>{if(pending)addImage(URL.createObjectURL(pending),pending);closeCam();say('Photo added to the gallery.');};
 $('drop').onclick=closeCam;
-document.addEventListener('visibilitychange',()=>{if(document.hidden)closeCam();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){closeCam();send('leave',{});}});
 
 $('locate').onclick=()=>{
   if(!allowed('location'))return;if(!navigator.geolocation)return say('Location is not supported here.');
